@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QMDB vs MPT — Block Processing</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<section class="section" id="operations">
+  <div class="container">
+    <div class="section-header">
+      <h2>Block Processing</h2>
+      <p>Process a block of transactions through both architectures simultaneously.</p>
+    </div>
+
+    <!-- Block Card -->
+    <div class="block-card">
+      <div class="block-header">Block #10</div>
+      <div class="block-txs">
+        <div class="tx-row">
+          <span class="tx-from">Christiana</span>
+          <span class="tx-arrow">-></span>
+          <span class="tx-to">Christianne</span>
+          <span class="tx-amount">35</span>
+        </div>
+        <div class="tx-row">
+          <span class="tx-from">Emily</span>
+          <span class="tx-arrow">-></span>
+          <span class="tx-to">Emilianna</span>
+          <span class="tx-amount">100</span>
+        </div>
+        <div class="tx-row">
+          <span class="tx-from">Arthur</span>
+          <span class="tx-arrow">-></span>
+          <span class="tx-to">Bob</span>
+          <span class="tx-amount">30</span>
+        </div>
+      </div>
+      <div class="writes-list" id="writes-list" style="display:none">
+        <div class="writes-list-header">Derived Writes</div>
+        <div class="writes-list-items" id="writes-list-items"></div>
+      </div>
+      <button class="btn-run btn-process" id="btn-process" onclick="processBlock()">
+        <span class="btn-run-icon">&#9654;</span>
+        Process Block
+      </button>
+    </div>
+
+    <!-- Unified visualization -->
+    <div class="unified-viz">
+      <!-- Request incoming -->
+      <div class="request-incoming">
+        <div class="request-tag" id="request-tag">Block #10</div>
+        <svg class="request-arrows" viewBox="0 0 240 70" width="240" height="70">
+          <defs>
+            <marker id="ah-qmdb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--qmdb)"/>
+            </marker>
+            <marker id="ah-mpt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--mpt)"/>
+            </marker>
+          </defs>
+          <line x1="120" y1="0" x2="120" y2="28" stroke="var(--text)" stroke-width="2.5"/>
+          <line x1="120" y1="28" x2="60" y2="62" stroke="var(--qmdb)" stroke-width="2.5" marker-end="url(#ah-qmdb)"/>
+          <line x1="120" y1="28" x2="180" y2="62" stroke="var(--mpt)" stroke-width="2.5" marker-end="url(#ah-mpt)"/>
+        </svg>
+      </div>
+
+      <div class="apply-ops-row" id="apply-ops-row" style="display:none">
+        <button class="btn-run btn-process" id="btn-apply" onclick="applyOperations()">
+          <span class="btn-run-icon">&#9654;</span>
+          Apply Operations
+        </button>
+      </div>
+
+      <!-- Column headers -->
+      <div class="unified-col-headers">
+        <div class="unified-col-header qmdb-accent">
+          <h3>QMDB</h3>
+          <div class="viz-timer" id="qmdb-timer">—</div>
+        </div>
+        <div class="unified-col-header mpt-accent">
+          <h3>MPT</h3>
+          <div class="viz-timer" id="mpt-timer">—</div>
+        </div>
+      </div>
+
+      <!-- Main body: two columns with center divider -->
+      <div class="unified-body">
+        <div class="unified-col unified-left">
+          <div class="viz-steps" id="qmdb-steps"></div>
+        </div>
+        <div class="unified-divider"></div>
+        <div class="unified-col unified-right">
+          <div class="viz-steps" id="mpt-steps"></div>
+        </div>
+      </div>
+
+      <!-- Memory zone -->
+      <div class="zone-boundary">
+        <div class="boundary-line"></div>
+        <span class="boundary-label">Memory</span>
+        <div class="boundary-line"></div>
+      </div>
+      <div class="unified-body memory-zone">
+        <div class="unified-col">
+          <div class="zone-title">Index Hash Table</div>
+          <div class="state-table" id="qmdb-index-table">
+            <div class="state-empty">Run an operation to populate</div>
+          </div>
+        </div>
+        <div class="unified-divider"></div>
+        <div class="unified-col">
+          <div class="zone-title">Node Cache</div>
+          <div class="state-table" id="mpt-cache">
+            <div class="state-empty">Cache empty</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- I/O Boundary -->
+      <div class="zone-boundary">
+        <div class="boundary-line"></div>
+        <span class="boundary-label">I/O Boundary</span>
+        <div class="boundary-line"></div>
+      </div>
+
+      <!-- Disk zone -->
+      <div class="unified-body disk-zone">
+        <div class="unified-col">
+          <div class="zone-title">MMR Tree</div>
+          <div class="state-mmr-inline">
+            <svg id="qmdb-mmr-svg" width="100%"></svg>
+          </div>
+        </div>
+        <div class="unified-divider"></div>
+        <div class="unified-col">
+          <div class="zone-title">Merkle Patricia Trie</div>
+          <div class="state-trie" id="mpt-trie-viz">
+            <div class="state-empty">No trie data</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- I/O counters -->
+      <div class="unified-io-footer">
+        <div class="unified-io-half">
+          <div class="io-metric">
+            <span class="io-label">Disk reads</span>
+            <span class="io-value" id="qmdb-reads">0</span>
+          </div>
+          <div class="io-metric">
+            <span class="io-label">Disk writes</span>
+            <span class="io-value" id="qmdb-writes">0</span>
+          </div>
+          <div class="io-metric">
+            <span class="io-label">Seeks</span>
+            <span class="io-value" id="qmdb-seeks">0</span>
+          </div>
+        </div>
+        <div class="unified-io-half">
+          <div class="io-metric">
+            <span class="io-label">Disk reads</span>
+            <span class="io-value" id="mpt-reads">0</span>
+          </div>
+          <div class="io-metric">
+            <span class="io-label">Disk writes</span>
+            <span class="io-value" id="mpt-writes">0</span>
+          </div>
+          <div class="io-metric">
+            <span class="io-label">Seeks</span>
+            <span class="io-value" id="mpt-seeks">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Operation history -->
+    <div class="op-history" id="op-history">
+      <div class="history-header">Operation Log</div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+  </div>
+</section>
+
+<script src="qmdb.js"></script>
+<script src="viz.js"></script>
+</body>
+</html>
